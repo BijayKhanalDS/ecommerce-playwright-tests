@@ -1,0 +1,39 @@
+# Runs the smoke suite once as a Kubernetes Job.
+# Local try-out with kind:
+#   docker build -t ecommerce-tests:local .
+#   kind create cluster --name qa
+#   kind load docker-image ecommerce-tests:local --name qa
+#   kubectl apply -f k8s/test-job.yaml
+#   kubectl logs -f job/ecommerce-smoke-tests
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ecommerce-smoke-tests
+  labels:
+    app: ecommerce-tests
+spec:
+  backoffLimit: 0 # a failed test run should stay failed, not be retried by Kubernetes
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: ecommerce-tests
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: playwright
+          image: ecommerce-tests:local
+          imagePullPolicy: IfNotPresent
+          args: ["--project=chromium", "--project=api", "--grep", "@smoke"]
+          env:
+            - name: SHOP_URL
+              value: "https://www.saucedemo.com"
+            - name: API_URL
+              value: "https://restful-booker.herokuapp.com"
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
